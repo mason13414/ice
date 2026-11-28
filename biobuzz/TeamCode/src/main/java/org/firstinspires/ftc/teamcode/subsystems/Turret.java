@@ -10,9 +10,13 @@ import org.firstinspires.ftc.teamcode.Constants;
 /**
  * The turret: one goBILDA motor with its own encoder.
  * <p>
- * 28 counts per motor revolution and a 2:1 reduction to the turret give 56 counts, about
- * 6.4 degrees per count. There is no absolute sensor, so the angle only means anything
- * after {@link #zero()} has been called with the turret resting on its hard stop.
+ * Last season the turret was two CR servos and the angle came from the transfer motor's
+ * encoder as a hack. This year the angle is read from the turret motor itself, so the
+ * only numbers that matter are the encoder's 28 counts per motor revolution and the
+ * 2:1 reduction to the turret — 56 counts, about 6.4 degrees per count.
+ * <p>
+ * Because there is no absolute sensor, the turret's angle is only meaningful after
+ * {@link #zero()} has been called with the turret against its hard stop.
  */
 public class Turret {
 
@@ -26,15 +30,13 @@ public class Turret {
 
     /** Ticks read when the turret was last zeroed, so angle is relative to that. */
     private double offsetTicks = 0;
-
-    /** Where the controller is trying to point, in degrees from the zero position. */
     private double targetDeg = 0;
 
     public Turret(HardwareMap hardwareMap) {
         motor = hardwareMap.get(DcMotor.class, MOTOR_NAME);
         motor.setDirection(DIRECTION);
-        // The encoder is still readable in this mode; it just is not driving a built-in
-        // velocity loop. Position control is update(), below.
+        // The encoder is still readable in this mode; it just is not used for a built-in
+        // velocity loop. Position control is done below, in update().
         motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         motor.setPower(0);
@@ -47,9 +49,14 @@ public class Turret {
         motor.setPower(0);
     }
 
+    /** Encoder counts since the last zero, measured at the motor shaft. */
+    public double getTicks() {
+        return motor.getCurrentPosition() - offsetTicks;
+    }
+
     /** Turret angle in degrees, relative to where it was zeroed. */
     public double getAngleDeg() {
-        return (motor.getCurrentPosition() - offsetTicks) * Constants.Turret.DEGREES_PER_TICK;
+        return getTicks() * Constants.Turret.DEGREES_PER_TICK;
     }
 
     public void setTargetDeg(double deg) {
@@ -69,8 +76,8 @@ public class Turret {
             return;
         }
 
-        // P plus a breakaway term: friction on the turret is large enough that a pure P
-        // loop stalls a few degrees short of the target.
+        // P plus a constant breakaway term: friction on the turret is large enough that a
+        // pure P loop stalls a few degrees short of the target.
         double power = Constants.Turret.KP * error + Math.signum(error) * Constants.Turret.KS;
         motor.setPower(clamp(power, -Constants.Turret.MAX_POWER, Constants.Turret.MAX_POWER));
     }
@@ -82,23 +89,16 @@ public class Turret {
     /**
      * Aims at a field position. The turret angle is relative to the robot, so the robot's
      * heading is subtracted from the field angle to the target, then wrapped to +-180.
-     * {@link Constants.Turret#ZERO_OFFSET_DEG} corrects for the hard stop not pointing
-     * straight out of the front of the robot.
      */
     public void aimAt(Pose robotPose, Pose targetPose) {
         double dx = targetPose.x() - robotPose.x();
         double dy = targetPose.y() - robotPose.y();
         double fieldAngleDeg = Math.toDegrees(Math.atan2(dy, dx));
         double robotHeadingDeg = Math.toDegrees(robotPose.heading());
-        setTargetDeg(wrapDegrees(fieldAngleDeg - robotHeadingDeg - Constants.Turret.ZERO_OFFSET_DEG));
+        setTargetDeg(wrapDegrees(fieldAngleDeg - robotHeadingDeg));
     }
 
-    /**
-     * Holds the angle it is at now. Merely cutting power is not enough: the next
-     * {@link #update()} would drive the turret straight back to the old target.
-     */
     public void stop() {
-        targetDeg = getAngleDeg();
         motor.setPower(0);
     }
 

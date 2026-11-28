@@ -42,10 +42,7 @@ public class Constants {
     public static class Shooter {
         /** goBILDA 5203 encoder: 28 counts per revolution of the motor shaft. */
         public static final double ENCODER_CPR = 28.0;
-        /**
-         * Motor revolutions per flywheel revolution: 1.0 means the flywheel is mounted
-         * straight on the motor shaft. Change only if there is gearing in between.
-         */
+        /** Flywheel motor gearbox: motor revolutions per output revolution. TODO: confirm cartridge. */
         public static final double GEAR_RATIO = 1.0;
         /** Counts per flywheel revolution, which is what the RPM numbers are measured against. */
         public static final double TICKS_PER_REV = ENCODER_CPR * GEAR_RATIO;
@@ -67,13 +64,6 @@ public class Constants {
         public static final double TICKS_PER_TURRET_REV = TICKS_PER_REV * GEAR_RATIO;
         /** One encoder count is 360 / 56 = about 6.4 degrees of turret rotation. */
         public static final double DEGREES_PER_TICK = 360.0 / TICKS_PER_TURRET_REV;
-
-        /**
-         * How far the hard stop sits from the direction the robot calls "forward", in
-         * degrees. 0 assumes the stop points straight out of the front.
-         * TODO: measure on the robot — aim at a known field angle and read the error.
-         */
-        public static final double ZERO_OFFSET_DEG = 0.0;
 
         /** Simple proportional gain. TODO: tune on the robot. */
         public static final double KP = 0.02;

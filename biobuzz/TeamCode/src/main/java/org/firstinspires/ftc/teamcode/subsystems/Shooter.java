@@ -8,12 +8,16 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import org.firstinspires.ftc.teamcode.Constants;
 
 /**
- * The shooter: one goBILDA flywheel motor, no second wheel, no hood.
+ * The shooter: one goBILDA flywheel motor, no second wheel and no hood.
  * <p>
- * With no hood the only control is wheel speed, so the FTC SDK's own velocity loop
- * (RUN_USING_ENCODER + setVelocity) does the work and there is no PID code here.
+ * With no hood there is nothing to angle and nothing to hold, so the only control the
+ * shooter has is wheel speed. The FTC SDK's built-in velocity loop
+ * (RUN_USING_ENCODER + setVelocity) does that job, which is why there is no PID code
+ * here — last season's hand-written PIDF is gone along with the library it sat on.
+ * <p>
  * Speed is the only thing that changes with distance, so the shot table lives in
- * {@link Constants.Shooter#NEAR_RPM} / {@link Constants.Shooter#FAR_RPM}.
+ * {@link Constants.Shooter#NEAR_RPM} / {@link Constants.Shooter#FAR_RPM} and
+ * {@code Robot.spinUpForDistance()} interpolates between them.
  */
 public class Shooter {
 
@@ -24,18 +28,15 @@ public class Shooter {
     private static final DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.REVERSE;
 
     private final DcMotorEx flywheel;
-
-    /** Requested speed in RPM; 0 means the wheel is off. */
     private double targetRpm = 0;
 
     public Shooter(HardwareMap hardwareMap) {
         flywheel = hardwareMap.get(DcMotorEx.class, MOTOR_NAME);
         flywheel.setDirection(DIRECTION);
-        // FLOAT, not BRAKE: a flywheel should coast down. Braking a spinning wheel is
-        // hard on the motor and on the mount.
+        // No holding torque wanted: a flywheel should coast down, not brake.
         flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         flywheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        stop();
+        flywheel.setPower(0);
     }
 
     /**
@@ -45,15 +46,13 @@ public class Shooter {
     public void setTargetRpm(double rpm) {
         targetRpm = Math.max(0, rpm);
         if (targetRpm == 0) {
-            // Turn off with setPower, not setVelocity(0): a velocity target of zero
-            // would make the velocity loop hold the wheel still instead of coasting.
             flywheel.setPower(0);
             return;
         }
-        flywheel.setVelocity(targetRpm * Constants.Shooter.TICKS_PER_REV / 60.0);
+        flywheel.setVelocity(rpmToTicksPerSecond(targetRpm));
     }
 
-    /** Cuts power immediately; the wheel coasts down because the motor is in FLOAT. */
+    /** Immediately cuts power. The wheel coasts down because the motor is in FLOAT. */
     public void stop() {
         targetRpm = 0;
         flywheel.setPower(0);
@@ -71,5 +70,13 @@ public class Shooter {
     /** True when the wheel is spinning at (or very near) the requested speed. */
     public boolean atSpeed() {
         return targetRpm > 0 && Math.abs(getRpm() - targetRpm) <= Constants.Shooter.RPM_TOLERANCE;
+    }
+
+    public boolean isSpinning() {
+        return targetRpm > 0;
+    }
+
+    private static double rpmToTicksPerSecond(double rpm) {
+        return rpm * Constants.Shooter.TICKS_PER_REV / 60.0;
     }
 }
