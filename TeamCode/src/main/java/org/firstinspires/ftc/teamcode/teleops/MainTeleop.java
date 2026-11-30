@@ -15,10 +15,6 @@ import org.firstinspires.ftc.teamcode.util.RobotSide;
  * Trimmed from last season: field-centric aiming, smart-shoot logic, climb, lights and
  * panic-shoot are gone because that hardware is gone. What remains is drive, intake,
  * flywheel and turret, plus a vision re-zero button.
- * <p>
- * The Limelight re-zero is commented out for now: there is no camera on the robot yet.
- * Uncomment the relocalizeButton field, its init() line, its checkStatus() call and the
- * two blocks in loop() once the Limelight is mounted and its AprilTag pipeline exists.
  */
 public class MainTeleop {
 
@@ -32,8 +28,7 @@ public class MainTeleop {
 
     private FancyButton intakeButton;
     private FancyButton shootButton;
-    // Limelight: commented out until the camera is on the robot.
-    // private FancyButton relocalizeButton;
+    private FancyButton relocalizeButton;
     private FancyButton zeroTurretButton;
 
     private final ElapsedTime timer = new ElapsedTime();
@@ -52,8 +47,7 @@ public class MainTeleop {
 
         intakeButton = new FancyButton(FancyButton.PressType.Toggle);
         shootButton = new FancyButton(FancyButton.PressType.Toggle);
-        // Limelight: commented out until the camera is on the robot.
-        // relocalizeButton = new FancyButton(FancyButton.PressType.LongPress);
+        relocalizeButton = new FancyButton(FancyButton.PressType.LongPress);
         zeroTurretButton = new FancyButton(FancyButton.PressType.LongPress);
     }
 
@@ -71,8 +65,7 @@ public class MainTeleop {
     public void loop() {
         intakeButton.checkStatus(gamepad2.left_bumper);
         shootButton.checkStatus(gamepad2.right_bumper);
-        // Limelight: commented out until the camera is on the robot.
-        // relocalizeButton.checkStatus(gamepad1.back);
+        relocalizeButton.checkStatus(gamepad1.back);
         zeroTurretButton.checkStatus(gamepad2.y);
 
         // Robot-centric drive: the same behavior as last season, expressed through
@@ -111,12 +104,11 @@ public class MainTeleop {
             robot.stopFeed();
         }
 
-        // Limelight re-zero: commented out until the camera is on the robot.
-        // if (relocalizeButton.isPressed) {
-        //     robot.relocalizeFromVision();
-        // } else if (relocalizeButton.endPress) {
-        //     robot.vision.clearSamples();
-        // }
+        if (relocalizeButton.isPressed) {
+            robot.relocalizeFromVision();
+        } else if (relocalizeButton.endPress) {
+            robot.vision.clearSamples();
+        }
 
         robot.update();
 
