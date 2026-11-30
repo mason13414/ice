@@ -12,7 +12,10 @@ import org.firstinspires.ftc.teamcode.Constants;
  * <p>
  * Last season this class was a 1077-line hub that also ran the climb, the LEDs and the
  * shot solver. Everything that had no hardware this year was removed; what is left
- * wires the follower, intake, shooter, turret and vision together.
+ * wires the follower, intake, shooter and turret together.
+ * <p>
+ * The Limelight lives on the {@code limelight} branch instead of here: nothing in this
+ * file touches the camera, so an OpMode never needs one in the robot configuration.
  */
 public class Robot {
 
@@ -21,7 +24,6 @@ public class Robot {
     public final Feed feed;
     public final Shooter shooter;
     public final Turret turret;
-    public final Vision vision;
 
     private final Telemetry telemetry;
 
@@ -32,12 +34,11 @@ public class Robot {
         this.feed = new Feed(hardwareMap);
         this.shooter = new Shooter(hardwareMap);
         this.turret = new Turret(hardwareMap);
-        this.vision = new Vision(hardwareMap);
     }
 
     /**
      * Call once when the OpMode starts. The pose is NOT set here: autos set their own
-     * starting pose and teleop re-zeroes from vision, so setting it here would fight both.
+     * starting pose, so setting it here would fight them.
      */
     public void start() {
         turret.zero();
@@ -106,27 +107,11 @@ public class Robot {
         return shooter.atSpeed() && turret.atTarget();
     }
 
-    /**
-     * Re-zero the pose from AprilTags. Call every loop while the button is held;
-     * once enough frames are collected the averaged pose is applied.
-     */
-    public void relocalizeFromVision() {
-        vision.sample();
-        if (vision.hasEnoughSamples()) {
-            Pose averaged = vision.averagedPose();
-            if (averaged != null) {
-                follower.setPose(averaged);
-            }
-            vision.clearSamples();
-        }
-    }
-
     public void stopAll() {
         intake.stop();
         feed.stop();
         shooter.stop();
         turret.stop();
-        vision.stop();
         follower.stop();
     }
 

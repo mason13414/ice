@@ -90,14 +90,4 @@ public class Constants {
         public static final Pose GOAL = Pose.zero();
         public static final boolean GOAL_CONFIGURED = false;
     }
-
-    public static class Vision {
-        /**
-         * Extra offset applied to the AprilTag pose if the camera is not where last
-         * season's camera was. TODO: measure on the new robot.
-         */
-        public static final Pose TAG_POSE_OFFSET = new Pose(0, 0);
-        /** How many camera frames to average when re-localizing. */
-        public static final int RELOCALIZE_SAMPLES = 10;
-    }
 }
