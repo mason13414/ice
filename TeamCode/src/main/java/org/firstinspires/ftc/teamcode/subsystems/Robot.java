@@ -12,11 +12,7 @@ import org.firstinspires.ftc.teamcode.Constants;
  * <p>
  * Last season this class was a 1077-line hub that also ran the climb, the LEDs and the
  * shot solver. Everything that had no hardware this year was removed; what is left
- * wires the follower, intake, shooter and turret together.
- * <p>
- * The Limelight is commented out for now: constructing it requires the camera to be in
- * the robot configuration, and there is no camera on the robot yet. Uncomment the vision
- * field, the constructor line, relocalizeFromVision() and vision.stop() to bring it back.
+ * wires the follower, intake, shooter, turret and vision together.
  */
 public class Robot {
 
@@ -25,8 +21,7 @@ public class Robot {
     public final Feed feed;
     public final Shooter shooter;
     public final Turret turret;
-    // Limelight: commented out so the robot builds with no camera in the configuration.
-    // public final Vision vision;
+    public final Vision vision;
 
     private final Telemetry telemetry;
 
@@ -37,8 +32,7 @@ public class Robot {
         this.feed = new Feed(hardwareMap);
         this.shooter = new Shooter(hardwareMap);
         this.turret = new Turret(hardwareMap);
-        // Limelight: commented out so the robot builds with no camera in the configuration.
-        // this.vision = new Vision(hardwareMap);
+        this.vision = new Vision(hardwareMap);
     }
 
     /**
@@ -115,18 +109,16 @@ public class Robot {
     /**
      * Re-zero the pose from AprilTags. Call every loop while the button is held;
      * once enough frames are collected the averaged pose is applied.
-     * <p>
-     * Limelight: commented out until the camera is on the robot.
      */
     public void relocalizeFromVision() {
-        // vision.sample();
-        // if (vision.hasEnoughSamples()) {
-        //     Pose averaged = vision.averagedPose();
-        //     if (averaged != null) {
-        //         follower.setPose(averaged);
-        //     }
-        //     vision.clearSamples();
-        // }
+        vision.sample();
+        if (vision.hasEnoughSamples()) {
+            Pose averaged = vision.averagedPose();
+            if (averaged != null) {
+                follower.setPose(averaged);
+            }
+            vision.clearSamples();
+        }
     }
 
     public void stopAll() {
@@ -134,7 +126,7 @@ public class Robot {
         feed.stop();
         shooter.stop();
         turret.stop();
-        // vision.stop();
+        vision.stop();
         follower.stop();
     }
 
