@@ -40,11 +40,12 @@ public class Constants {
     }
 
     public static class Shooter {
-        /**
-         * Encoder counts per revolution of the flywheel motor shaft.
-         * 28 is the goBILDA 5203 value; TODO: confirm which motor is on the flywheel.
-         */
-        public static final double TICKS_PER_REV = 28.0;
+        /** goBILDA 5203 encoder: 28 counts per revolution of the motor shaft. */
+        public static final double ENCODER_CPR = 28.0;
+        /** Flywheel motor gearbox: motor revolutions per output revolution. TODO: confirm cartridge. */
+        public static final double GEAR_RATIO = 1.0;
+        /** Counts per flywheel revolution, which is what the RPM numbers are measured against. */
+        public static final double TICKS_PER_REV = ENCODER_CPR * GEAR_RATIO;
 
         /** Flywheel speed while shooting. TODO: build the distance -> RPM table on the robot. */
         public static final double NEAR_RPM = 0.0;
@@ -52,16 +53,17 @@ public class Constants {
 
         /** How close the flywheel must be to its target before we trust a shot. */
         public static final double RPM_TOLERANCE = 75.0;
-
-        /** The hood is fixed this year (no hood servo), so this is only documentation. */
-        public static final double FIXED_HOOD_ANGLE_DEG = 0.0; // TODO: measure the real hood angle
     }
 
     public static class Turret {
-        /** Encoder counts per revolution of the turret motor shaft. TODO: confirm motor. */
+        /** goBILDA 5202/5203 encoder: 28 counts per revolution of the motor shaft. */
         public static final double TICKS_PER_REV = 28.0;
-        /** Motor revolutions per turret revolution. TODO: measure the real gear ratio. */
-        public static final double GEAR_RATIO = 1.0;
+        /** 2 motor revolutions per turret revolution: 2:1 reduction between motor and turret. */
+        public static final double GEAR_RATIO = 2.0;
+        /** Counts per full turret revolution: 28 * 2 = 56. */
+        public static final double TICKS_PER_TURRET_REV = TICKS_PER_REV * GEAR_RATIO;
+        /** One encoder count is 360 / 56 = about 6.4 degrees of turret rotation. */
+        public static final double DEGREES_PER_TICK = 360.0 / TICKS_PER_TURRET_REV;
 
         /** Simple proportional gain. TODO: tune on the robot. */
         public static final double KP = 0.02;
@@ -69,8 +71,11 @@ public class Constants {
         public static final double KS = 0.0;
 
         public static final double MAX_POWER = 0.5;
-        /** Stop correcting inside this many degrees. */
-        public static final double TOLERANCE_DEG = 0.75;
+        /**
+         * Stop correcting inside this many degrees. One encoder count is 6.4 degrees, so
+         * a tighter tolerance than that is unreachable and makes the motor chatter.
+         */
+        public static final double TOLERANCE_DEG = 7.0;
 
         /** Software limit so a mis-aimed target cannot wrap the turret. TODO: measure limits. */
         public static final double MIN_ANGLE_DEG = -180.0;

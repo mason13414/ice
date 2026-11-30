@@ -34,7 +34,7 @@ public class Constants {
         c.frontLeftName.set("leftFront");
         c.backLeftName.set("leftBack");
         c.frontRightName.set("rightFront");
-        c.backRightName.set("rightBack");
+        c.backRightName.set("backRight");
 
         // TODO(AutoTune): the Mecanum procedure spins each wheel and generates the four
         // directions below. FORWARD is a placeholder, not a guess at your wiring.

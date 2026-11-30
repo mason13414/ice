@@ -19,9 +19,9 @@ import java.util.List;
  * current step's paths, runs it, and advances when it reports done, with a hard
  * timeout just before the 30 second mark.
  * <p>
- * The CONTENT could not survive: the old auto queued 21 balls through the indexer
- * and the smart-shoot color logic, and neither exists on this robot. What is left is
- * drive -> spin up -> drive -> spin up, with all poses as TODO placeholders.
+ * The CONTENT could not survive: the old auto's sequence ran through hardware this
+ * robot does not have. What is left is drive -> spin up -> drive -> spin up, with all
+ * poses as TODO placeholders.
  */
 @Autonomous(name = "Red Close 21", group = "0Comp", preselectTeleOp = "Main Teleop Red")
 public class RedClose21 extends OpMode {

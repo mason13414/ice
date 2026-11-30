@@ -1,44 +1,80 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
 import com.qualcomm.robotcore.hardware.DcMotor;
-import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.Constants;
 
 /**
- * The intake is now a single motor. Last season's intake also had a CR servo and a
- * beam-break sensor; both are gone, so the code for them was dropped rather than
- * left behind to confuse whoever reads this next season.
+ * The intake: one motor, no sensors.
+ * <p>
+ * Last season's intake also had a CR servo and a beam-break sensor; both are gone, so
+ * there is nothing here to read and nothing to wait for. The motor just runs at a fixed
+ * power when it is on.
+ * <p>
+ * The three things that can be wrong on the field are covered explicitly:
+ * <ul>
+ *   <li>Direction: {@link #DIRECTION} flips the motor without touching the wiring.</li>
+ *   <li>Power: {@link Constants.Intake#INTAKE_POWER} and {@link Constants.Intake#SPIT_POWER}.</li>
+ *   <li>Brake vs coast: {@link #ZERO_POWER_BEHAVIOR}.</li>
+ * </ul>
  */
 public class Intake {
 
-    private final DcMotorEx motor;
-    private final DcMotorSimple.Direction direction = DcMotorSimple.Direction.FORWARD; // TODO: confirm on the robot
+    /** Config name in the Driver Station. */
+    private static final String MOTOR_NAME = "intake";
+
+    /** TODO: confirm on the robot. If the intake spits instead of pulling in, flip this. */
+    private static final DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.FORWARD;
+
+    /**
+     * BRAKE stops the rollers from free-spinning when the intake is switched off.
+     * Change to FLOAT if the game elements need to pass through after a stop.
+     */
+    private static final DcMotor.ZeroPowerBehavior ZERO_POWER_BEHAVIOR = DcMotor.ZeroPowerBehavior.BRAKE;
+
+    private final DcMotor motor;
+
+    /** Last power we asked for, so repeated per-loop calls do not hammer the controller. */
+    private double commandedPower;
 
     public Intake(HardwareMap hardwareMap) {
-        motor = hardwareMap.get(DcMotorEx.class, "intake");
-        motor.setDirection(direction);
+        motor = hardwareMap.get(DcMotor.class, MOTOR_NAME);
+        motor.setDirection(DIRECTION);
         motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        motor.setZeroPowerBehavior(ZERO_POWER_BEHAVIOR);
+        motor.setPower(0);
     }
 
-    /** Runs the intake inward. */
+    /** Pulls game elements in. */
     public void run() {
-        motor.setPower(Constants.Intake.INTAKE_POWER);
+        setPower(Constants.Intake.INTAKE_POWER);
     }
 
-    /** Runs it backwards to clear a jam. */
+    /** Runs the rollers backwards to clear a jam. */
     public void spit() {
-        motor.setPower(Constants.Intake.SPIT_POWER);
+        setPower(Constants.Intake.SPIT_POWER);
     }
 
+    /** Any power from -1 to 1; used by autos that want a slower feed. */
     public void setPower(double power) {
-        motor.setPower(power);
+        commandedPower = power;
+        if (motor.getPower() != power) {
+            motor.setPower(power);
+        }
     }
 
     public void stop() {
-        motor.setPower(0);
+        setPower(0);
+    }
+
+    /** True when the motor has been asked to spin. Handy for telemetry. */
+    public boolean isRunning() {
+        return commandedPower != 0;
+    }
+
+    public double getPower() {
+        return commandedPower;
     }
 }

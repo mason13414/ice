@@ -15,8 +15,7 @@ import java.util.List;
 /**
  * Limelight, trimmed to AprilTag re-localization.
  * <p>
- * Last season this class also read the motif and detected balls for the color-sorting
- * indexer. There is no sorter this year, so all of that is gone.
+ * AprilTags are the only thing this class reads: no color, no game-element detection.
  * <p>
  * The meter -> inch conversion and the 180 degree yaw flip are carried over from last
  * season because they worked; the camera is mounted differently now, so verify them

@@ -10,10 +10,9 @@ import org.firstinspires.ftc.teamcode.Constants;
 /**
  * The one object teleop and autos talk to.
  * <p>
- * Last season this class was a 1077-line hub that also ran the indexer, the color
- * queue, the climb, the LEDs and the shot solver. Everything that had no hardware
- * this year was removed; what is left wires the follower, intake, shooter, turret
- * and vision together.
+ * Last season this class was a 1077-line hub that also ran the climb, the LEDs and the
+ * shot solver. Everything that had no hardware this year was removed; what is left
+ * wires the follower, intake, shooter, turret and vision together.
  */
 public class Robot {
 

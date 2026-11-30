@@ -12,9 +12,9 @@ import org.firstinspires.ftc.teamcode.util.RobotSide;
 /**
  * The one teleop implementation; the Blue and Red OpModes are thin wrappers around it.
  * <p>
- * Trimmed from last season: field-centric aiming, smart-shoot color queueing, the
- * indexer, climb, lights and panic-shoot are gone because that hardware is gone.
- * What remains is drive, intake, flywheel and turret, plus a vision re-zero button.
+ * Trimmed from last season: field-centric aiming, smart-shoot logic, climb, lights and
+ * panic-shoot are gone because that hardware is gone. What remains is drive, intake,
+ * flywheel and turret, plus a vision re-zero button.
  */
 public class MainTeleop {
 
