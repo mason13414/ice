@@ -37,11 +37,12 @@ public class Constants {
         c.backRightName.set("backRight");
 
         // TODO(AutoTune): the Mecanum procedure spins each wheel and generates the four
-        // directions below. FORWARD is a placeholder, not a guess at your wiring.
+        // directions below. The left side is still a placeholder FORWARD, not a guess at
+        // your wiring; the right side was flipped to REVERSE by hand after a jog test.
         c.frontLeftDirection.set(DcMotorSimple.Direction.FORWARD);
         c.backLeftDirection.set(DcMotorSimple.Direction.FORWARD);
-        c.frontRightDirection.set(DcMotorSimple.Direction.FORWARD);
-        c.backRightDirection.set(DcMotorSimple.Direction.FORWARD);
+        c.frontRightDirection.set(DcMotorSimple.Direction.REVERSE);
+        c.backRightDirection.set(DcMotorSimple.Direction.REVERSE);
 
         // Holds the wheels when the sticks are released in teleop.
         c.manualBrakeMode.set(true);
