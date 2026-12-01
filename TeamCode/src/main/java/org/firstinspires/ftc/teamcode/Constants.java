@@ -63,14 +63,28 @@ public class Constants {
     }
 
     public static class Turret {
-        /** goBILDA 5202/5203 encoder: 28 counts per revolution of the motor shaft. */
+        /** The turret motor: a 435 RPM goBILDA, so 435 motor-output RPM at full power. */
+        public static final double MOTOR_OUTPUT_RPM = 435.0;
+        /** goBILDA encoder: 28 counts per revolution of the motor shaft (before the gearbox). */
         public static final double TICKS_PER_REV = 28.0;
-        /** 2 motor revolutions per turret revolution: 2:1 reduction between motor and turret. */
+        /**
+         * Internal gearbox of a 435 RPM goBILDA motor: 5.2 motor revolutions per output
+         * revolution. The encoder sits on the motor shaft, so its counts pass through this
+         * as well as the turret's own reduction.
+         * TODO: if the encoder turns out to be on the output shaft, set this to 1.0.
+         */
+        public static final double MOTOR_GEARBOX_RATIO = 5.2;
+        /** 2 motor-output revolutions per turret revolution: the turret's 2:1 reduction. */
         public static final double GEAR_RATIO = 2.0;
-        /** Counts per full turret revolution: 28 * 2 = 56. */
-        public static final double TICKS_PER_TURRET_REV = TICKS_PER_REV * GEAR_RATIO;
-        /** One encoder count is 360 / 56 = about 6.4 degrees of turret rotation. */
+        /**
+         * Counts per full turret revolution: 28 * 5.2 * 2 = about 291.
+         * Verify once: turn the turret exactly one turn by hand and expect ~291 ticks.
+         */
+        public static final double TICKS_PER_TURRET_REV = TICKS_PER_REV * MOTOR_GEARBOX_RATIO * GEAR_RATIO;
+        /** One encoder count is 360 / 291 = about 1.24 degrees of turret rotation. */
         public static final double DEGREES_PER_TICK = 360.0 / TICKS_PER_TURRET_REV;
+        /** Fastest the turret can physically turn: 435 RPM / 2 * 6 = about 1305 degrees/s. */
+        public static final double MAX_TURRET_DEG_PER_SEC = MOTOR_OUTPUT_RPM / GEAR_RATIO * 6.0;
 
         // Gains for the turret's PID, in degrees (error) -> power (output).
         // Tune in this order on the real robot, recompiling after each step:
@@ -106,8 +120,9 @@ public class Constants {
         /** Below this rate, and inside the tolerance, the motor is left to the brake. */
         public static final double IDLE_RATE_DEG_PER_SEC = 10.0;
         /**
-         * Stop correcting inside this many degrees. One encoder count is 6.4 degrees, so
-         * a tighter tolerance than that is unreachable and makes the motor chatter.
+         * Stop correcting inside this many degrees. One encoder count is 1.24 degrees, so
+         * this is deliberately loose while the gains are still 0. TODO: tighten to about
+         * 2 degrees once KP, KD and KS are tuned, to stop the turret wandering mid-shot.
          */
         public static final double TOLERANCE_DEG = 7.0;
 
@@ -127,5 +142,13 @@ public class Constants {
         public static final Pose GOAL_B = Pose.zero();
         /** Flip to true once GOAL_A and GOAL_B are real numbers, not 0,0. */
         public static final boolean GOALS_CONFIGURED = false;
+
+        /**
+         * Field y at which the aim target swaps between the two goals: above this line the
+         * turret shoots at GOAL_A, below it at GOAL_B. In inches, in the same frame as
+         * GOAL_A / GOAL_B and Robot.getPose().
+         * TODO: confirm which goal belongs to which side of this line.
+         */
+        public static final double GOAL_SWITCH_Y = 70.0;
     }
 }

@@ -48,10 +48,9 @@ public class Robot {
     public void update() {
         follower.update();
 
-        if (Constants.Field.GOALS_CONFIGURED) {
-            turret.aimAt(follower.pose(), nearestGoal(follower.pose()));
-        }
-        turret.update();
+        // The turret owns its own tracking: hand it the fresh pose and it decides which
+        // goal to shoot at and drives itself there.
+        turret.update(follower.pose());
     }
 
     public Pose getPose() {
@@ -67,20 +66,14 @@ public class Robot {
         follower.manual(forward, lateral, turn);
     }
 
-    /**
-     * The goal the robot is closer to right now. Two goals exist so the shot is taken at
-     * the one on this side of the field; swap the rule here if "closer" is not the real
-     * rule once the field is measured.
-     */
-    public Pose nearestGoal(Pose pose) {
-        double toA = Math.hypot(Constants.Field.GOAL_A.x() - pose.x(), Constants.Field.GOAL_A.y() - pose.y());
-        double toB = Math.hypot(Constants.Field.GOAL_B.x() - pose.x(), Constants.Field.GOAL_B.y() - pose.y());
-        return toA <= toB ? Constants.Field.GOAL_A : Constants.Field.GOAL_B;
+    /** Which goal the turret is aiming at right now; the swapping rule is in Turret.goalFor. */
+    public Pose goalFor(Pose pose) {
+        return Turret.goalFor(pose);
     }
 
     public double distanceToGoal() {
         Pose pose = follower.pose();
-        Pose goal = nearestGoal(pose);
+        Pose goal = goalFor(pose);
         return Math.hypot(goal.x() - pose.x(), goal.y() - pose.y());
     }
 
