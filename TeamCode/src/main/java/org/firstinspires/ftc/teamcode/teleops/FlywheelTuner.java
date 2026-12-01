@@ -23,9 +23,13 @@ import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 public class FlywheelTuner extends OpMode {
 
     private static final double[] STEP_SIZES = {10.0, 1.0, 0.1, 0.01, 0.001};
-    /** Target speeds to flip between with Y, in RPM. */
-    private static final double HIGH_RPM = 1500;
-    private static final double LOW_RPM = 900;
+    /**
+     * Target speeds to flip between with Y, in RPM. The wide 4000 <-> 1500 gap is there
+     * to watch the wheel accelerate and coast down: hold one, then tap Y and watch how
+     * long Measured RPM takes to cross the gap.
+     */
+    private static final double HIGH_RPM = 4000;
+    private static final double LOW_RPM = 1500;
 
     private Shooter shooter;
 
@@ -42,7 +46,7 @@ public class FlywheelTuner extends OpMode {
     @Override
     public void init_loop() {
         telemetry.addLine("Flywheel Tuner");
-        telemetry.addLine("Y: swap target RPM   B: step size");
+        telemetry.addLine("Y: swap target RPM (4000 <-> 1500)   B: step size");
         telemetry.addLine("D-pad left/right: tune F (feedforward, raise this first)");
         telemetry.addLine("D-pad up/down: tune P   A: reset P and F to 0");
         telemetry.update();
