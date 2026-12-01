@@ -72,12 +72,39 @@ public class Constants {
         /** One encoder count is 360 / 56 = about 6.4 degrees of turret rotation. */
         public static final double DEGREES_PER_TICK = 360.0 / TICKS_PER_TURRET_REV;
 
-        /** Simple proportional gain. TODO: tune on the robot. */
+        // Gains for the turret's PID, in degrees (error) -> power (output).
+        // Tune in this order on the real robot, recompiling after each step:
+        //   KP until it reaches the target without much overshoot,
+        //   KD if it still oscillates,
+        //   KS rises from 0 until it no longer stops short of the target,
+        //   KV last, while driving, until the turret keeps up without lagging,
+        //   KI only if a steady offset is left over. It is off by default because
+        //   integral on a geared turret usually shows up as slow oscillation.
+        /** Proportional gain. TODO: tune on the robot. */
         public static final double KP = 0.02;
-        /** Minimum power to break friction. TODO: tune on the robot. */
+        /** Integral gain. Leave 0 until KP, KD and KS are settled. TODO: tune. */
+        public static final double KI = 0.0;
+        /** Derivative gain. TODO: tune on the robot. */
+        public static final double KD = 0.0;
+        /** Constant push that breaks static friction. TODO: tune on the robot. */
         public static final double KS = 0.0;
+        /** Power per degree/second the aimed angle is moving (the "lead" while driving). TODO: tune. */
+        public static final double KV = 0.0;
+        /** Cap on the integral term itself, in power units, so windup cannot add up. TODO: tune. */
+        public static final double I_TERM_MAX = 0.2;
 
         public static final double MAX_POWER = 0.5;
+
+        /**
+         * Largest rate the commanded angle can appear to move, used when converting the
+         * target into the kV feedforward. Keeps a wrap through +-180 from looking like a
+         * 10,000 deg/s command.
+         */
+        public static final double MAX_RATE_DEG_PER_SEC = 540.0;
+        /** Time constant of the low-pass on that rate, in seconds. Bigger = smoother, laggier. */
+        public static final double RATE_FILTER_TAU_SEC = 0.1;
+        /** Below this rate, and inside the tolerance, the motor is left to the brake. */
+        public static final double IDLE_RATE_DEG_PER_SEC = 10.0;
         /**
          * Stop correcting inside this many degrees. One encoder count is 6.4 degrees, so
          * a tighter tolerance than that is unreachable and makes the motor chatter.
@@ -91,11 +118,15 @@ public class Constants {
 
     public static class Field {
         /**
-         * Where the turret should aim, in Pedro field coordinates (inches, blue-origin).
-         * TODO: set the real BioBuzz goal position; aiming is skipped until then.
+         * The two places the turret aims at, in Pedro field coordinates (inches, the same
+         * frame Robot.getPose() reports in, blue origin). The robot shoots at whichever one
+         * it is closer to, which is what handles "whichever side of the goal we are on".
+         * TODO: type the real coordinates of both goals; aiming is skipped until then.
          */
-        public static final Pose GOAL = Pose.zero();
-        public static final boolean GOAL_CONFIGURED = false;
+        public static final Pose GOAL_A = Pose.zero();
+        public static final Pose GOAL_B = Pose.zero();
+        /** Flip to true once GOAL_A and GOAL_B are real numbers, not 0,0. */
+        public static final boolean GOALS_CONFIGURED = false;
     }
 
     public static class Vision {

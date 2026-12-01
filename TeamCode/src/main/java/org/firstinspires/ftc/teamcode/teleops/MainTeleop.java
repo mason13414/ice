@@ -18,7 +18,9 @@ import org.firstinspires.ftc.teamcode.util.RobotSide;
  * <p>
  * Every control is on gamepad1 so one driver can do everything:
  * left stick drive, right stick turn, left bumper intake toggle, left trigger spit,
- * right bumper shoot toggle, right trigger feed, Y zero the turret, BACK hold to
+ * right bumper shoot toggle, right trigger feed, Y zero the turret, D-pad left/right
+ * to walk the turret target while tuning the PID (ignored once auto-aim knows the
+ * goals), BACK hold to
  * re-zero from the Limelight. gamepad2 is unused and kept only so the OpMode
  * constructors stay the same.
  */
@@ -96,6 +98,17 @@ public class MainTeleop {
             robot.turret.zero();
         }
 
+        // Tuning aid: walk the target angle in 2 degree steps. At the 50 Hz loop rate a
+        // held D-pad sweeps about 100 deg/s, which is enough to watch the PIDF behave
+        // before the goal coordinates exist. Auto-aim overwrites this target every loop
+        // once Constants.Field.GOALS_CONFIGURED is true.
+        if (gamepad1.dpad_left) {
+            robot.turret.nudgeTargetDeg(-2.0);
+        }
+        if (gamepad1.dpad_right) {
+            robot.turret.nudgeTargetDeg(2.0);
+        }
+
         if (shootButton.isOn) {
             robot.spinUpForDistance();
             // Right trigger feeds once the wheel is spinning; holding it too early
@@ -123,6 +136,8 @@ public class MainTeleop {
         telemetry.addData("distance to goal", "%.1f in", robot.distanceToGoal());
         telemetry.addData("flywheel", "%.0f / %.0f rpm", robot.shooter.getRpm(), robot.shooter.getTargetRpm());
         telemetry.addData("turret", "%.1f / %.1f deg", robot.turret.getAngleDeg(), robot.turret.getTargetDeg());
+        telemetry.addData("turret err", "%.1f deg  power %.2f  rate %.0f deg/s",
+                robot.turret.getErrorDeg(), robot.turret.getPower(), robot.turret.getTargetRateDegPerSec());
         telemetry.addData("ready to shoot", robot.readyToShoot());
         telemetry.addData("intake", intakeButton.isOn);
         telemetry.addData("shoot mode", shootButton.isOn);

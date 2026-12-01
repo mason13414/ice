@@ -47,8 +47,8 @@ public class Robot {
     public void update() {
         follower.update();
 
-        if (Constants.Field.GOAL_CONFIGURED) {
-            turret.aimAt(follower.pose(), Constants.Field.GOAL);
+        if (Constants.Field.GOALS_CONFIGURED) {
+            turret.aimAt(follower.pose(), nearestGoal(follower.pose()));
         }
         turret.update();
     }
@@ -66,9 +66,21 @@ public class Robot {
         follower.manual(forward, lateral, turn);
     }
 
+    /**
+     * The goal the robot is closer to right now. Two goals exist so the shot is taken at
+     * the one on this side of the field; swap the rule here if "closer" is not the real
+     * rule once the field is measured.
+     */
+    public Pose nearestGoal(Pose pose) {
+        double toA = Math.hypot(Constants.Field.GOAL_A.x() - pose.x(), Constants.Field.GOAL_A.y() - pose.y());
+        double toB = Math.hypot(Constants.Field.GOAL_B.x() - pose.x(), Constants.Field.GOAL_B.y() - pose.y());
+        return toA <= toB ? Constants.Field.GOAL_A : Constants.Field.GOAL_B;
+    }
+
     public double distanceToGoal() {
         Pose pose = follower.pose();
-        return Math.hypot(Constants.Field.GOAL.x() - pose.x(), Constants.Field.GOAL.y() - pose.y());
+        Pose goal = nearestGoal(pose);
+        return Math.hypot(goal.x() - pose.x(), goal.y() - pose.y());
     }
 
     /**
