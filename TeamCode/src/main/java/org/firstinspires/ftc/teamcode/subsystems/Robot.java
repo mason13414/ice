@@ -66,14 +66,11 @@ public class Robot {
         follower.manual(forward, lateral, turn);
     }
 
-    /** Which goal the turret is aiming at right now; the swapping rule is in Turret.goalFor. */
-    public Pose goalFor(Pose pose) {
-        return Turret.goalFor(pose);
-    }
-
     public double distanceToGoal() {
         Pose pose = follower.pose();
-        Pose goal = goalFor(pose);
+        // The turret already decided which goal this pose is shooting at (with the dead
+        // band), so ask it rather than re-deriving a possibly different answer.
+        Pose goal = turret.getActiveGoal();
         return Math.hypot(goal.x() - pose.x(), goal.y() - pose.y());
     }
 

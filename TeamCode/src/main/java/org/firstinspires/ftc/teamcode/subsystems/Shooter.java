@@ -4,6 +4,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 
 import org.firstinspires.ftc.teamcode.Constants;
 
@@ -36,7 +37,25 @@ public class Shooter {
         // No holding torque wanted: a flywheel should coast down, not brake.
         flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         flywheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        // The SDK's own velocity loop uses these. They start at Constants.Shooter.PIDF_*,
+        // which are zero until the Flywheel Tuner finds real numbers.
+        applyPidf(Constants.Shooter.PIDF_P, Constants.Shooter.PIDF_I,
+                Constants.Shooter.PIDF_D, Constants.Shooter.PIDF_F);
         flywheel.setPower(0);
+    }
+
+    /**
+     * Sets the motor's built-in velocity PIDF at runtime; the Flywheel Tuner calls this.
+     * The coefficients are the SDK's, in ticks per second, not our RPM. With F = 0 the loop
+     * has no feedforward, so the wheel will not spin however large P is set.
+     */
+    public void setPidf(double p, double i, double d, double f) {
+        applyPidf(p, i, d, f);
+    }
+
+    private void applyPidf(double p, double i, double d, double f) {
+        flywheel.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER,
+                new PIDFCoefficients(p, i, d, f));
     }
 
     /**

@@ -13,15 +13,16 @@ import org.firstinspires.ftc.teamcode.util.PIDFController;
  * The turret: one 435 RPM goBILDA motor with its own encoder and a 2:1 reduction to the
  * turret, so about 291 encoder counts per turn of the turret and 1.24 degrees per count.
  * <p>
- * Tracking lives in this class, not in Robot: {@link #update(Pose)} takes the robot's pose,
- * decides which goal is being shot at (the target swaps as the robot crosses
- * {@link Constants.Field#GOAL_SWITCH_Y}), aims at it and then drives the motor there.
- * <p>
  * There is no absolute sensor, so the angle only means anything after {@link #zero()} has
  * been called with the turret resting against a known position. Zeroing sets that position
  * to 0 degrees and everything afterwards is relative to it, clamped to
  * {@link Constants.Turret#MIN_ANGLE_DEG} / {@link Constants.Turret#MAX_ANGLE_DEG} so the
  * software cannot drive the turret into its hard stops.
+ * <p>
+ * Tracking lives in this class, not in Robot: {@link #update(Pose)} takes the robot's pose,
+ * decides which goal is being shot at (the target swaps as the robot crosses
+ * {@link Constants.Field#GOAL_SWITCH_Y}, with a dead band so it cannot flicker on the line),
+ * aims at it and then drives the motor there.
  * <p>
  * Control is a PID on angle plus two feedforward terms:
  * <ul>
@@ -31,6 +32,8 @@ import org.firstinspires.ftc.teamcode.util.PIDFController;
  *       turns, the angle the turret must hold keeps changing; this term supplies the power
  *       to follow that sweep instead of waiting for an error to build up first.</li>
  * </ul>
+ * All five gains are settable at runtime so the Turret Tuner OpMode can find them without
+ * recompiling; they start at whatever Constants.Turret says (all zero until tuned).
  */
 public class Turret {
 
@@ -45,6 +48,10 @@ public class Turret {
 
     /** Loop clock, used to turn a changing target into a rate for the kV term. */
     private final ElapsedTime clock = new ElapsedTime();
+
+    // Gains, copied from Constants at construction and changeable at runtime by the tuner.
+    private double kS = Constants.Turret.KS;
+    private double kV = Constants.Turret.KV;
 
     /** Ticks read when the turret was last zeroed, so angle is relative to that. */
     private double zeroOffsetTicks = 0;
@@ -61,11 +68,16 @@ public class Turret {
 
     private double lastPower = 0;
 
+    /** Which half of the field the robot was last seen on; decides which goal is active. */
+    private boolean highSide = true;
+    private boolean sideInitialized = false;
+    private Pose activeGoal = Constants.Field.GOAL_A;
+
     public Turret(HardwareMap hardwareMap) {
         motor = hardwareMap.get(DcMotor.class, MOTOR_NAME);
         motor.setDirection(DIRECTION);
         // Encoder is still readable in this mode; it just does not run a built-in loop.
-        // Position control is done below, in update().
+        // Position control is done below, in driveToTarget().
         motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         // BRAKE holds the turret where it is between corrections instead of letting the
         // gearbox coast past the target.
@@ -83,6 +95,9 @@ public class Turret {
         targetDeg = 0;
         targetRateDegPerSec = 0;
         lastTargetDeg = 0;
+        // Zeroing usually happens at the start of a match, so re-decide which side of the
+        // field we are on the next time a pose arrives instead of trusting last match's.
+        sideInitialized = false;
         controller.reset();
         applyPower(0);
     }
@@ -90,6 +105,17 @@ public class Turret {
     /** Lets update() drive the motor again after a {@link #stop()}. */
     public void enable() {
         enabled = true;
+    }
+
+    /** Sets the PID gains at runtime; the Turret Tuner calls this every loop. */
+    public void setGains(double kP, double kI, double kD) {
+        controller.setPID(kP, kI, kD);
+    }
+
+    /** Sets the breakaway (kS) and lead (kV) feedforward gains at runtime. */
+    public void setFeedforward(double kS, double kV) {
+        this.kS = kS;
+        this.kV = kV;
     }
 
     /** Encoder counts since the last zero, measured at the motor shaft. */
@@ -136,6 +162,11 @@ public class Turret {
         return Math.abs(getErrorDeg()) <= Constants.Turret.TOLERANCE_DEG;
     }
 
+    /** The goal currently being shot at; Robot uses it for the distance table too. */
+    public Pose getActiveGoal() {
+        return activeGoal;
+    }
+
     /**
      * Aims at a field position. The turret angle is relative to the robot, so the robot's
      * heading is subtracted from the field angle to the target, then wrapped to +-180.
@@ -149,26 +180,47 @@ public class Turret {
     }
 
     /**
-     * Run once per loop with the robot's current pose. The turret aims itself at the goal
-     * for this position, then drives to the angle it computed.
+     * Run once per loop with the robot's current pose. The turret picks the goal for this
+     * position, aims at it, then drives to the angle it computed.
      */
     public void update(Pose robotPose) {
+        selectGoal(robotPose);
         if (Constants.Field.GOALS_CONFIGURED) {
-            aimAt(robotPose, goalFor(robotPose));
+            aimAt(robotPose, activeGoal);
         }
         driveToTarget();
     }
 
+    /** Drives to whatever target is already set, without tracking. Used by the turret tuner. */
+    public void update() {
+        driveToTarget();
+    }
+
     /**
-     * The goal for the robot's current position. The target swaps when the robot crosses
-     * {@link Constants.Field#GOAL_SWITCH_Y} on the field's y axis, so the turret shoots at
-     * the goal on the half of the field the robot is on. Swap the two constants below if
-     * the halves come out backwards.
+     * Chooses which goal to shoot at from the robot's y, with a dead band around the switch
+     * line: crossing needs to clear the line by GOAL_SWITCH_DEADBAND inches before the
+     * target changes, so a robot sitting on the line cannot flicker between the two goals
+     * and swing the turret back and forth.
+     * <p>
+     * Above the switch line it aims at GOAL_A, below it GOAL_B. Swap the two below if the
+     * halves come out backwards.
      */
-    public static Pose goalFor(Pose robotPose) {
-        return robotPose.y() > Constants.Field.GOAL_SWITCH_Y
-                ? Constants.Field.GOAL_A
-                : Constants.Field.GOAL_B;
+    private void selectGoal(Pose robotPose) {
+        double y = robotPose.y();
+        double switchY = Constants.Field.GOAL_SWITCH_Y;
+        double band = Constants.Field.GOAL_SWITCH_DEADBAND;
+
+        if (!sideInitialized) {
+            // First pose after a zero: no history, so take the side we are on right now.
+            highSide = y > switchY;
+            sideInitialized = true;
+        } else if (y > switchY + band) {
+            highSide = true;
+        } else if (y < switchY - band) {
+            highSide = false;
+        } // else: inside the dead band, keep the side we already had
+
+        activeGoal = highSide ? Constants.Field.GOAL_A : Constants.Field.GOAL_B;
     }
 
     private void driveToTarget() {
@@ -206,8 +258,8 @@ public class Turret {
         }
 
         double power = controller.calculate(current, target);
-        power += Math.signum(error) * Constants.Turret.KS;
-        power += Constants.Turret.KV * targetRateDegPerSec;
+        power += Math.signum(error) * kS;
+        power += kV * targetRateDegPerSec;
         applyPower(clamp(power, -Constants.Turret.MAX_POWER, Constants.Turret.MAX_POWER));
     }
 
