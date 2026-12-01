@@ -25,8 +25,12 @@ public class Shooter {
     /** Config name in the Driver Station. */
     private static final String MOTOR_NAME = "flywheel1";
 
-    /** TODO: confirm on the robot. Flip to FORWARD if the wheel spins the wrong way. */
-    private static final DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.REVERSE;
+    /**
+     * FORWARD, because the shooter is an undershooter: the wheel launches the element from
+     * underneath, which is opposite to the over-the-top direction this was first wired for.
+     * Flip back to REVERSE if a jog test shows it spinning the wrong way.
+     */
+    private static final DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.FORWARD;
 
     private final DcMotorEx flywheel;
     private double targetRpm = 0;
