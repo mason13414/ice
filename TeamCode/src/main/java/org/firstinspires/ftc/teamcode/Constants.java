@@ -134,20 +134,23 @@ public class Constants {
     public static class Field {
         /**
          * The two places the turret aims at, in Pedro field coordinates (inches, the same
-         * frame Robot.getPose() reports in, blue origin). The robot shoots at whichever one
-         * it is closer to, which is what handles "whichever side of the goal we are on".
-         * TODO: type the real coordinates of both goals; aiming is skipped until then.
+         * frame Robot.getPose() reports in). Both sit at x = 57, one on each side of the
+         * field's mid-line in y: the robot shoots at the goal on the side it is on, which is
+         * what Turret.goalFor decides from the current y.
+         * <p>
+         * These are the RED goals. TODO: the blue-side pair has not been provided yet, so
+         * blue matches would aim at red's goal positions; supply the blue pair before then.
          */
-        public static final Pose GOAL_A = Pose.zero();
-        public static final Pose GOAL_B = Pose.zero();
-        /** Flip to true once GOAL_A and GOAL_B are real numbers, not 0,0. */
-        public static final boolean GOALS_CONFIGURED = false;
+        public static final Pose GOAL_A = new Pose(57.0, 90.0, 0.0);
+        public static final Pose GOAL_B = new Pose(57.0, 51.0, 0.0);
+        /** Aiming runs only when this is true; it is true now that both goals are real. */
+        public static final boolean GOALS_CONFIGURED = true;
 
         /**
-         * Field y at which the aim target swaps between the two goals: above this line the
-         * turret shoots at GOAL_A, below it at GOAL_B. In inches, in the same frame as
-         * GOAL_A / GOAL_B and Robot.getPose().
-         * TODO: confirm which goal belongs to which side of this line.
+         * Field y at which the aim target swaps between the two goals, in inches. It is the
+         * midpoint between the two goals' y (51 and 90, so 70.5), which is where the robot is
+         * equally close to both: above this line the turret shoots at GOAL_A (y = 90), below
+         * it at GOAL_B (y = 51).
          */
         public static final double GOAL_SWITCH_Y = 70.0;
     }
