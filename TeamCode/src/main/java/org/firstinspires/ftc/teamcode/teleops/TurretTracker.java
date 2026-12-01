@@ -29,14 +29,19 @@ public class TurretTracker {
     private static final String MOTOR_NAME = "turret";
 
     /**
-     * michianaBlue tuned P = 0.005 and D = 0.0002 on a turret with 1130.882 ticks per turn.
-     * This turret is about 291 ticks per turn ({@link Constants.Turret#TICKS_PER_TURRET_REV}),
-     * so the same power per degree needs them scaled up by 1130.882 / 291.2, which gives the
-     * defaults below. TODO: retune on the robot; I is still off.
+     * michianaBlue tuned P = 0.005 and D = 0.0002 with 1130.882 ticks per turn; scaling to
+     * this turret's ~291 ({@link Constants.Turret#TICKS_PER_TURRET_REV}) would put them at
+     * 0.0194 / 0.00078. That scaling was wrong for this robot: it asks for the same power
+     * per degree, which at 0.0156 power/degree means full power less than 65 degrees from
+     * the target. With the hub's velocity loop sitting inside this position loop (extra
+     * lag), that much loop gain is a limit cycle — the turret sweeps side to side fast
+     * instead of settling. The starts below are about 4x softer, which puts the loop near
+     * 1 Hz. TODO: retune on the robot, small steps on P first, then D only if it hunts;
+     * I is still off.
      */
-    public double p = 0.0194;
+    public double p = 0.005;
     public double i = 0.0;
-    public double d = 0.00078;
+    public double d = 0.0002;
 
     /** Encoder counts per full turret revolution. */
     public double ticksPerRotation = Constants.Turret.TICKS_PER_TURRET_REV;
@@ -51,11 +56,30 @@ public class TurretTracker {
     private static final double MAX_DT_SEC = 0.05;
     private static final double MIN_DT_SEC = 1e-3;
 
+    /**
+     * Largest power change allowed in a single loop. This is the guard that stops a hot gain
+     * from turning into the fast side-to-side sweep: the motor cannot jump from hard one way
+     * to hard the other inside one loop, so a bad gain shows up as a slow hunt you can see
+     * and tune out instead of a buzz. At 50 Hz this is 3.0 power/s, about 0.17 s to full.
+     */
+    private static final double MAX_POWER_STEP_PER_LOOP = 0.06;
+
+    /**
+     * Inside this many ticks the motor is left to the brake. One tick is 1.24 degrees, so
+     * this is the last encoder count of a move; without it the P term chases the encoder's
+     * own quantization and the turret buzzes in place.
+     */
+    private static final double SETTLE_TICKS = 1.0;
+
+    /** Weight given to the newest derivative sample; the rest is the previous filtered value. */
+    private static final double DERIVATIVE_ALPHA = 0.5;
+
     private final DcMotorEx motor;
     private final ElapsedTime pidTimer = new ElapsedTime();
 
     private double integral = 0;
     private double lastErrorTicks = 0;
+    private double derivativeFiltered = 0;
     private double errorTicks = 0;
     private double targetDeg = 0;
     private double lastPower = 0;
@@ -89,6 +113,7 @@ public class TurretTracker {
         motor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         integral = 0;
         lastErrorTicks = 0;
+        derivativeFiltered = 0;
         errorTicks = 0;
         targetDeg = 0;
         lastPower = 0;
@@ -142,12 +167,35 @@ public class TurretTracker {
         if (dt > MAX_DT_SEC) dt = MAX_DT_SEC;
         if (dt < MIN_DT_SEC) dt = MIN_DT_SEC;
 
+        // Settled on the last count: stop correcting and let BRAKE hold it. This is what
+        // keeps the turret from shivering one tick either side of the target.
+        if (Math.abs(errorTicks) < SETTLE_TICKS) {
+            integral = 0;
+            derivativeFiltered = 0;
+            lastErrorTicks = errorTicks;
+            lastPower = 0;
+            motor.setPower(0);
+            return;
+        }
+
         integral += errorTicks * dt;
+        if (i > 0) {
+            // Cap the integral's own contribution so windup cannot add power on top of P.
+            double integralMax = Constants.Turret.I_TERM_MAX / i;
+            integral = clamp(integral, -integralMax, integralMax);
+        }
 
+        // A single-tick encoder step is 1.24 degrees in one loop, which reads as 60 deg/s of
+        // derivative; low-passing it keeps that quantization out of the output.
         double derivative = (errorTicks - lastErrorTicks) / dt;
+        derivativeFiltered += DERIVATIVE_ALPHA * (derivative - derivativeFiltered);
 
-        double output = (p * errorTicks) + (i * integral) + (d * derivative);
-        output = clamp(output, -1.0, 1.0);
+        double output = (p * errorTicks) + (i * integral) + (d * derivativeFiltered);
+        // Never more than half power: the turret is geared to about 1300 deg/s at full.
+        output = clamp(output, -Constants.Turret.MAX_POWER, Constants.Turret.MAX_POWER);
+        // ...and never a jump bigger than one step per loop, however far off the target is.
+        output = clamp(output, lastPower - MAX_POWER_STEP_PER_LOOP,
+                lastPower + MAX_POWER_STEP_PER_LOOP);
 
         motor.setPower(output);
         lastErrorTicks = errorTicks;
@@ -215,6 +263,7 @@ public class TurretTracker {
     /** Cuts power and clears the PID state. */
     public void stop() {
         integral = 0;
+        derivativeFiltered = 0;
         lastPower = 0;
         motor.setPower(0);
     }
