@@ -7,18 +7,18 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 
 import org.firstinspires.ftc.teamcode.Constants;
+import org.firstinspires.ftc.teamcode.ShooterConstants;
 
 /**
- * The shooter: one goBILDA flywheel motor, no second wheel and no hood.
+ * The shooter: one goBILDA flywheel motor, no hood.
  * <p>
- * With no hood there is nothing to angle and nothing to hold, so the only control the
- * shooter has is wheel speed. The FTC SDK's built-in velocity loop
- * (RUN_USING_ENCODER + setVelocity) does that job, which is why there is no PID code
- * here — last season's hand-written PIDF is gone along with the library it sat on.
+ * The FTC SDK's built-in velocity loop (RUN_USING_ENCODER + setVelocity) holds wheel
+ * speed, which is why there is no PID code here — last season's hand-written PIDF is
+ * gone along with the library it sat on.
  * <p>
- * Speed is the only thing that changes with distance, so the shot table lives in
- * {@link Constants.Shooter#NEAR_RPM} / {@link Constants.Shooter#FAR_RPM} and
- * {@code Robot.spinUpForDistance()} interpolates between them.
+ * Speed is the only thing that changes with distance, so it comes from the measured
+ * Desmos fit in {@link ShooterConstants#flywheelSpeed(double)}. The two-point
+ * NEAR_RPM / FAR_RPM interpolation that used to live in Robot is gone.
  */
 public class Shooter {
 
@@ -26,11 +26,11 @@ public class Shooter {
     private static final String MOTOR_NAME = "flywheel1";
 
     /**
-     * FORWARD, because the shooter is an undershooter: the wheel launches the element from
-     * underneath, which is opposite to the over-the-top direction this was first wired for.
-     * Flip back to REVERSE if a jog test shows it spinning the wrong way.
+     * REVERSE: this season's shooter is an undershooter, so the wheel launches the element
+     * from underneath and spins the opposite way to an over-the-top shooter. Flip back to
+     * FORWARD if a jog test shows it spinning the wrong way.
      */
-    private static final DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.FORWARD;
+    private static final DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.REVERSE;
 
     private final DcMotorEx flywheel;
     private double targetRpm = 0;
@@ -85,9 +85,13 @@ public class Shooter {
         return targetRpm;
     }
 
-    /** Measured wheel speed, converted from the motor's encoder. */
+    /**
+     * Measured wheel speed, converted from the motor's encoder. Reported as a magnitude:
+     * the motor is mounted REVERSE for the undershooter, and the wheel only ever spins
+     * one way, so a signed encoder read is never useful here.
+     */
     public double getRpm() {
-        return flywheel.getVelocity() * 60.0 / Constants.Shooter.TICKS_PER_REV;
+        return Math.abs(flywheel.getVelocity()) * 60.0 / Constants.Shooter.TICKS_PER_REV;
     }
 
     /** True when the wheel is spinning at (or very near) the requested speed. */

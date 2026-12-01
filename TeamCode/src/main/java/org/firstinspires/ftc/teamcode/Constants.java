@@ -58,18 +58,10 @@ public class Constants {
         public static final double PIDF_D = 0.0;
         public static final double PIDF_F = 0.0;
 
-        /** Flywheel speed while shooting. TODO: build the distance -> RPM table on the robot. */
-        public static final double NEAR_RPM = 0.0;
-        public static final double FAR_RPM = 0.0;
-
         /**
-         * Placeholder flywheel speed used while NEAR_RPM / FAR_RPM are still 0, so the
-         * shoot toggle actually spins the wheel. This is NOT a measured value: it is a
-         * deliberately slow, safe speed. TODO: replace by filling in the shot table.
+         * How close the flywheel must be to its target before we trust a shot. Distance ->
+         * RPM is no longer a table here; see ShooterConstants.
          */
-        public static final double DEFAULT_RPM = 1600.0;
-
-        /** How close the flywheel must be to its target before we trust a shot. */
         public static final double RPM_TOLERANCE = 75.0;
     }
 
