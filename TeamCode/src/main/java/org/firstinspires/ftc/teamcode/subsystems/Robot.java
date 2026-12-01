@@ -74,14 +74,17 @@ public class Robot {
 
     /**
      * Picks a flywheel speed for the current distance.
-     * The distance -> RPM table has not been measured yet, so this does nothing
-     * until Constants.Shooter.NEAR_RPM / FAR_RPM are filled in.
+     * The distance -> RPM table has not been measured yet, so until NEAR_RPM / FAR_RPM
+     * are filled in this spins the wheel at Constants.Shooter.DEFAULT_RPM (a clearly
+     * marked placeholder speed) instead of sitting still.
      */
     public void spinUpForDistance() {
         double near = Constants.Shooter.NEAR_RPM;
         double far = Constants.Shooter.FAR_RPM;
         if (near <= 0 && far <= 0) {
-            return; // TODO: build the shot table on the real robot
+            // TODO: build the shot table on the real robot, then this branch goes away.
+            shooter.setTargetRpm(Constants.Shooter.DEFAULT_RPM);
+            return;
         }
 
         double distance = distanceToGoal();
