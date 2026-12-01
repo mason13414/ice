@@ -47,6 +47,17 @@ public class Constants {
         /** Counts per flywheel revolution, which is what the RPM numbers are measured against. */
         public static final double TICKS_PER_REV = ENCODER_CPR * GEAR_RATIO;
 
+        /**
+         * The flywheel motor's built-in velocity PIDF, applied at startup. All zero until the
+         * Flywheel Tuner finds real numbers: with F = 0 the motor applies no feedforward, so
+         * the wheel will NOT spin until these are filled in.
+         * TODO: tune with the Flywheel Tuner OpMode, then copy its numbers here.
+         */
+        public static final double PIDF_P = 0.0;
+        public static final double PIDF_I = 0.0;
+        public static final double PIDF_D = 0.0;
+        public static final double PIDF_F = 0.0;
+
         /** Flywheel speed while shooting. TODO: build the distance -> RPM table on the robot. */
         public static final double NEAR_RPM = 0.0;
         public static final double FAR_RPM = 0.0;
@@ -94,8 +105,8 @@ public class Constants {
         //   KV last, while driving, until the turret keeps up without lagging,
         //   KI only if a steady offset is left over. It is off by default because
         //   integral on a geared turret usually shows up as slow oscillation.
-        /** Proportional gain. TODO: tune on the robot. */
-        public static final double KP = 0.02;
+        /** Proportional gain. TODO: tune on the robot, then copy it back here. */
+        public static final double KP = 0.0;
         /** Integral gain. Leave 0 until KP, KD and KS are settled. TODO: tune. */
         public static final double KI = 0.0;
         /** Derivative gain. TODO: tune on the robot. */
@@ -136,7 +147,7 @@ public class Constants {
          * The two places the turret aims at, in Pedro field coordinates (inches, the same
          * frame Robot.getPose() reports in). Both sit at x = 57, one on each side of the
          * field's mid-line in y: the robot shoots at the goal on the side it is on, which is
-         * what Turret.goalFor decides from the current y.
+         * what Turret.selectGoal decides from the current y.
          * <p>
          * These are the RED goals. TODO: the blue-side pair has not been provided yet, so
          * blue matches would aim at red's goal positions; supply the blue pair before then.
@@ -153,6 +164,15 @@ public class Constants {
          * it at GOAL_B (y = 51).
          */
         public static final double GOAL_SWITCH_Y = 70.0;
+
+        /**
+         * How far past the switch line the robot has to go before the aim target changes,
+         * in inches. The turret only swaps goals when y clears GOAL_SWITCH_Y by this much,
+         * so sitting exactly on the line (or a pose estimate jittering there) cannot make it
+         * flip between the two goals and swing back and forth. Adjust as needed; 0 turns the
+         * dead band off, and something like 2-3 inches is typical.
+         */
+        public static final double GOAL_SWITCH_DEADBAND = 2.0;
     }
 
     public static class Vision {
