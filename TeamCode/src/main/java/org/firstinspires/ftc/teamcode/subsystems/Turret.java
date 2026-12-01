@@ -4,54 +4,93 @@ import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.Constants;
+import org.firstinspires.ftc.teamcode.util.PIDFController;
 
 /**
- * The turret: one goBILDA motor with its own encoder.
+ * The turret: one goBILDA motor with its own encoder, 2 motor revolutions per turret
+ * revolution, so 56 encoder counts per turn of the turret and about 6.4 degrees per count.
  * <p>
- * Last season the turret was two CR servos and the angle came from the transfer motor's
- * encoder as a hack. This year the angle is read from the turret motor itself, so the
- * only numbers that matter are the encoder's 28 counts per motor revolution and the
- * 2:1 reduction to the turret — 56 counts, about 6.4 degrees per count.
+ * There is no absolute sensor, so the angle only means anything after {@link #zero()} has
+ * been called with the turret resting against a known position. Zeroing sets that position
+ * to 0 degrees and everything afterwards is relative to it, clamped to
+ * {@link Constants.Turret#MIN_ANGLE_DEG} / {@link Constants.Turret#MAX_ANGLE_DEG} so the
+ * software cannot drive the turret into its hard stops.
  * <p>
- * Because there is no absolute sensor, the turret's angle is only meaningful after
- * {@link #zero()} has been called with the turret against its hard stop.
+ * Control is a PID on angle plus two feedforward terms:
+ * <ul>
+ *   <li>kS x sign(error): constant push to break the gearbox's static friction, which a
+ *       P-only loop on this turret leaves a few degrees short of the target.</li>
+ *   <li>kV x (rate the commanded angle is moving): the "lead". While the robot drives or
+ *       turns, the angle the turret must hold keeps changing; this term supplies the power
+ *       to follow that sweep instead of waiting for an error to build up first.</li>
+ * </ul>
  */
 public class Turret {
 
     /** Config name in the Driver Station. */
-    private static final String MOTOR_NAME = "turret1";
+    private static final String MOTOR_NAME = "turret";
 
     /** TODO: confirm on the robot. Flip to REVERSE if a positive target turns it the wrong way. */
     private static final DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.FORWARD;
 
     private final DcMotor motor;
+    private final PIDFController controller;
+
+    /** Loop clock, used to turn a changing target into a rate for the kV term. */
+    private final ElapsedTime clock = new ElapsedTime();
 
     /** Ticks read when the turret was last zeroed, so angle is relative to that. */
-    private double offsetTicks = 0;
+    private double zeroOffsetTicks = 0;
+
     private double targetDeg = 0;
+    /** Degrees per second the commanded angle is currently moving; drives the kV term. */
+    private double targetRateDegPerSec = 0;
+    private double lastTargetDeg = 0;
+    private double lastUpdateSec = 0;
+    private boolean firstUpdate = true;
+
+    /** False after {@link #stop()}, so a stopped turret stays stopped until asked again. */
+    private boolean enabled = true;
+
+    private double lastPower = 0;
 
     public Turret(HardwareMap hardwareMap) {
         motor = hardwareMap.get(DcMotor.class, MOTOR_NAME);
         motor.setDirection(DIRECTION);
-        // The encoder is still readable in this mode; it just is not used for a built-in
-        // velocity loop. Position control is done below, in update().
+        // Encoder is still readable in this mode; it just does not run a built-in loop.
+        // Position control is done below, in update().
         motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        // BRAKE holds the turret where it is between corrections instead of letting the
+        // gearbox coast past the target.
         motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         motor.setPower(0);
+
+        controller = new PIDFController(Constants.Turret.KP, Constants.Turret.KI, Constants.Turret.KD);
+        controller.setIntegralTermRange(Constants.Turret.I_TERM_MAX);
+        controller.setOutputRange(1.0);
     }
 
     /** Call with the turret resting against its hard stop: that position becomes 0 degrees. */
     public void zero() {
-        offsetTicks = motor.getCurrentPosition();
+        zeroOffsetTicks = motor.getCurrentPosition();
         targetDeg = 0;
-        motor.setPower(0);
+        targetRateDegPerSec = 0;
+        lastTargetDeg = 0;
+        controller.reset();
+        applyPower(0);
+    }
+
+    /** Lets update() drive the motor again after a {@link #stop()}. */
+    public void enable() {
+        enabled = true;
     }
 
     /** Encoder counts since the last zero, measured at the motor shaft. */
     public double getTicks() {
-        return motor.getCurrentPosition() - offsetTicks;
+        return motor.getCurrentPosition() - zeroOffsetTicks;
     }
 
     /** Turret angle in degrees, relative to where it was zeroed. */
@@ -59,31 +98,38 @@ public class Turret {
         return getTicks() * Constants.Turret.DEGREES_PER_TICK;
     }
 
+    /** Sets the angle to hold, in degrees, clamped to the turret's limits. */
     public void setTargetDeg(double deg) {
         targetDeg = clamp(deg, Constants.Turret.MIN_ANGLE_DEG, Constants.Turret.MAX_ANGLE_DEG);
+        enabled = true;
+    }
+
+    /** Moves the target by a relative amount; used by the teleop tuning buttons. */
+    public void nudgeTargetDeg(double deltaDeg) {
+        setTargetDeg(targetDeg + deltaDeg);
     }
 
     public double getTargetDeg() {
         return targetDeg;
     }
 
-    /** Run once per loop, after the pose is up to date. */
-    public void update() {
-        double error = targetDeg - getAngleDeg();
-
-        if (Math.abs(error) < Constants.Turret.TOLERANCE_DEG) {
-            motor.setPower(0);
-            return;
-        }
-
-        // P plus a constant breakaway term: friction on the turret is large enough that a
-        // pure P loop stalls a few degrees short of the target.
-        double power = Constants.Turret.KP * error + Math.signum(error) * Constants.Turret.KS;
-        motor.setPower(clamp(power, -Constants.Turret.MAX_POWER, Constants.Turret.MAX_POWER));
+    public double getErrorDeg() {
+        return clamp(targetDeg, Constants.Turret.MIN_ANGLE_DEG, Constants.Turret.MAX_ANGLE_DEG) - getAngleDeg();
     }
 
+    /** Degrees per second the commanded angle is moving; for telemetry while tuning. */
+    public double getTargetRateDegPerSec() {
+        return targetRateDegPerSec;
+    }
+
+    /** Last power sent to the motor; for telemetry while tuning. */
+    public double getPower() {
+        return lastPower;
+    }
+
+    /** True when the turret is within its tolerance of the target angle. */
     public boolean atTarget() {
-        return Math.abs(targetDeg - getAngleDeg()) <= Constants.Turret.TOLERANCE_DEG;
+        return Math.abs(getErrorDeg()) <= Constants.Turret.TOLERANCE_DEG;
     }
 
     /**
@@ -98,8 +144,60 @@ public class Turret {
         setTargetDeg(wrapDegrees(fieldAngleDeg - robotHeadingDeg));
     }
 
+    /** Run once per loop, after the pose is up to date. */
+    public void update() {
+        double now = clock.seconds();
+        double dt = firstUpdate ? 0.02 : Math.max(1e-3, now - lastUpdateSec);
+        firstUpdate = false;
+        lastUpdateSec = now;
+
+        if (!enabled) {
+            applyPower(0);
+            lastTargetDeg = targetDeg;
+            return;
+        }
+
+        // How fast the commanded angle is moving. A jump caused by wrapping through +-180
+        // (or by auto-aim switching goals) would look like a huge rate, so clamp it, then
+        // low-pass it so a single noisy loop cannot kick the motor.
+        double rawRate = (targetDeg - lastTargetDeg) / dt;
+        lastTargetDeg = targetDeg;
+        rawRate = clamp(rawRate,
+                -Constants.Turret.MAX_RATE_DEG_PER_SEC, Constants.Turret.MAX_RATE_DEG_PER_SEC);
+        double alpha = clamp(dt / (Constants.Turret.RATE_FILTER_TAU_SEC + dt), 0, 1);
+        targetRateDegPerSec += alpha * (rawRate - targetRateDegPerSec);
+
+        double target = clamp(targetDeg, Constants.Turret.MIN_ANGLE_DEG, Constants.Turret.MAX_ANGLE_DEG);
+        double current = getAngleDeg();
+        double error = target - current;
+
+        // Close enough and not tracking a moving target: hold with the brake, keep quiet.
+        if (Math.abs(error) <= Constants.Turret.TOLERANCE_DEG
+                && Math.abs(targetRateDegPerSec) < Constants.Turret.IDLE_RATE_DEG_PER_SEC) {
+            controller.reset();
+            applyPower(0);
+            return;
+        }
+
+        double power = controller.calculate(current, target);
+        power += Math.signum(error) * Constants.Turret.KS;
+        power += Constants.Turret.KV * targetRateDegPerSec;
+        applyPower(clamp(power, -Constants.Turret.MAX_POWER, Constants.Turret.MAX_POWER));
+    }
+
+    /** Cuts power and stays cut until {@link #setTargetDeg(double)} or {@link #enable()}. */
     public void stop() {
-        motor.setPower(0);
+        enabled = false;
+        targetRateDegPerSec = 0;
+        controller.reset();
+        applyPower(0);
+    }
+
+    private void applyPower(double power) {
+        if (power != lastPower) {
+            motor.setPower(power);
+            lastPower = power;
+        }
     }
 
     private static double wrapDegrees(double deg) {
