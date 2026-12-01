@@ -15,6 +15,12 @@ import org.firstinspires.ftc.teamcode.util.RobotSide;
  * Trimmed from last season: field-centric aiming, smart-shoot logic, climb, lights and
  * panic-shoot are gone because that hardware is gone. What remains is drive, intake,
  * flywheel and turret, plus a vision re-zero button.
+ * <p>
+ * Every control is on gamepad1 so one driver can do everything:
+ * left stick drive, right stick turn, left bumper intake toggle, left trigger spit,
+ * right bumper shoot toggle, right trigger feed, Y zero the turret, BACK hold to
+ * re-zero from the Limelight. gamepad2 is unused and kept only so the OpMode
+ * constructors stay the same.
  */
 public class MainTeleop {
 
@@ -63,10 +69,10 @@ public class MainTeleop {
     }
 
     public void loop() {
-        intakeButton.checkStatus(gamepad2.left_bumper);
-        shootButton.checkStatus(gamepad2.right_bumper);
+        intakeButton.checkStatus(gamepad1.left_bumper);
+        shootButton.checkStatus(gamepad1.right_bumper);
         relocalizeButton.checkStatus(gamepad1.back);
-        zeroTurretButton.checkStatus(gamepad2.y);
+        zeroTurretButton.checkStatus(gamepad1.y);
 
         // Robot-centric drive: the same behavior as last season, expressed through
         // Pedro 3's manual mode instead of hand-mixed motor powers.
@@ -82,7 +88,7 @@ public class MainTeleop {
             robot.intake.stop();
         }
 
-        if (gamepad2.left_trigger_pressed) {
+        if (gamepad1.left_trigger_pressed) {
             robot.intake.spit();
         }
 
@@ -94,7 +100,7 @@ public class MainTeleop {
             robot.spinUpForDistance();
             // Right trigger feeds once the wheel is spinning; holding it too early
             // would just jam the element against a slow flywheel.
-            if (gamepad2.right_trigger_pressed) {
+            if (gamepad1.right_trigger_pressed) {
                 robot.feed();
             } else {
                 robot.stopFeed();
@@ -120,7 +126,7 @@ public class MainTeleop {
         telemetry.addData("ready to shoot", robot.readyToShoot());
         telemetry.addData("intake", intakeButton.isOn);
         telemetry.addData("shoot mode", shootButton.isOn);
-        telemetry.addData("feeding", gamepad2.right_trigger_pressed && shootButton.isOn);
+        telemetry.addData("feeding", gamepad1.right_trigger_pressed && shootButton.isOn);
         telemetry.addData("loop time (ms)", "%.1f", timer.milliseconds());
         telemetry.update();
         timer.reset();
