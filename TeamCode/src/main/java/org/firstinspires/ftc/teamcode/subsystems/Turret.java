@@ -10,8 +10,12 @@ import org.firstinspires.ftc.teamcode.Constants;
 import org.firstinspires.ftc.teamcode.util.PIDFController;
 
 /**
- * The turret: one goBILDA motor with its own encoder, 2 motor revolutions per turret
- * revolution, so 56 encoder counts per turn of the turret and about 6.4 degrees per count.
+ * The turret: one 435 RPM goBILDA motor with its own encoder and a 2:1 reduction to the
+ * turret, so about 291 encoder counts per turn of the turret and 1.24 degrees per count.
+ * <p>
+ * Tracking lives in this class, not in Robot: {@link #update(Pose)} takes the robot's pose,
+ * decides which goal is being shot at (the target swaps as the robot crosses
+ * {@link Constants.Field#GOAL_SWITCH_Y}), aims at it and then drives the motor there.
  * <p>
  * There is no absolute sensor, so the angle only means anything after {@link #zero()} has
  * been called with the turret resting against a known position. Zeroing sets that position
@@ -144,8 +148,30 @@ public class Turret {
         setTargetDeg(wrapDegrees(fieldAngleDeg - robotHeadingDeg));
     }
 
-    /** Run once per loop, after the pose is up to date. */
-    public void update() {
+    /**
+     * Run once per loop with the robot's current pose. The turret aims itself at the goal
+     * for this position, then drives to the angle it computed.
+     */
+    public void update(Pose robotPose) {
+        if (Constants.Field.GOALS_CONFIGURED) {
+            aimAt(robotPose, goalFor(robotPose));
+        }
+        driveToTarget();
+    }
+
+    /**
+     * The goal for the robot's current position. The target swaps when the robot crosses
+     * {@link Constants.Field#GOAL_SWITCH_Y} on the field's y axis, so the turret shoots at
+     * the goal on the half of the field the robot is on. Swap the two constants below if
+     * the halves come out backwards.
+     */
+    public static Pose goalFor(Pose robotPose) {
+        return robotPose.y() > Constants.Field.GOAL_SWITCH_Y
+                ? Constants.Field.GOAL_A
+                : Constants.Field.GOAL_B;
+    }
+
+    private void driveToTarget() {
         double now = clock.seconds();
         double dt = firstUpdate ? 0.02 : Math.max(1e-3, now - lastUpdateSec);
         firstUpdate = false;

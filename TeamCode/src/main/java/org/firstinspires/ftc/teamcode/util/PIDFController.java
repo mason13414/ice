@@ -11,7 +11,8 @@ package org.firstinspires.ftc.teamcode.util;
  * output in motor power (-1 to 1), so kP = 0.02 turns a 10 degree error into 0.2 power.
  * <p>
  * The derivative is taken from the error itself, low-passed, because the turret's encoder
- * is coarse (6.4 degrees per count) and a raw derivative would be almost all noise.
+ * is coarser than the loop rate (about 1.2 degrees per count) and a raw derivative would
+ * be mostly noise.
  */
 public class PIDFController {
 
